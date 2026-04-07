@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Prism — A Visual Blog</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0c0c0e;
+      --surface: #161618;
+      --border: #2a2a2f;
+      --accent: #e8c07d;
+      --accent2: #a78bfa;
+      --text: #f0ede8;
+      --muted: #7a7880;
+      --card: #1a1a1f;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 300;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* NOISE TEXTURE OVERLAY */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* NAV */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1.4rem 3rem;
+      background: rgba(12,12,14,0.85);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.6rem;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      cursor: pointer;
+    }
+
+    .logo span { font-style: italic; color: var(--accent2); }
+
+    .nav-links {
+      display: flex;
+      gap: 2.5rem;
+      list-style: none;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      transition: color 0.2s;
+      cursor: pointer;
+    }
+
+    .nav-links a:hover,
+    .nav-links a.active { color: var(--accent); }
+
+    /* PAGES */
+    .page { display: none; padding-top: 80px; min-height: 100vh; position: relative; z-index: 1; }
+    .page.active { display: block; animation: fadeIn 0.4s ease; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── HOME / HERO ── */
+    .hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: calc(100vh - 80px);
+      text-align: center;
+      padding: 4rem 2rem;
+      position: relative;
+    }
+
+    .hero-glow {
+      position: absolute;
+      width: 600px; height: 600px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(232,192,125,0.08) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .hero h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(3rem, 8vw, 6.5rem);
+      line-height: 1.05;
+      margin-bottom: 1.5rem;
+    }
+
+    .hero h1 em {
+      font-style: italic;
+      color: var(--accent);
+    }
+
+    .hero p {
+      color: var(--muted);
+      font-size: 1.1rem;
+      max-width: 480px;
+      line-height: 1.7;
+      margin-bottom: 2.5rem;
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 0.85rem 2.2rem;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      text-decoration: none;
+      cursor: pointer;
+      background: transparent;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .btn:hover { background: var(--accent); color: var(--bg); }
+
+    /* ── POSTS PAGE ── */
+    .page-header {
+      padding: 4rem 3rem 2rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .page-header h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+    }
+
+    .page-header h2 em { font-style: italic; color: var(--accent); }
+
+    /* UPLOAD AREA */
+    .upload-section {
+      padding: 2rem 3rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: 4px;
+      padding: 2.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+    }
+
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(232,192,125,0.04);
+    }
+
+    .upload-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .upload-icon {
+      font-size: 2.5rem;
+      margin-bottom: 0.8rem;
+      display: block;
+    }
+
+    .upload-zone p {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .upload-zone strong { color: var(--accent); }
+
+    /* GRID */
+    .posts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1.5px;
+      padding: 1.5px;
+    }
+
+    .post-card {
+      position: relative;
+      aspect-ratio: 1;
+      overflow: hidden;
+      cursor: pointer;
+      background: var(--card);
+    }
+
+    .post-card img {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      transition: transform 0.5s cubic-bezier(0.25,0.46,0.45,0.94), filter 0.3s;
+      filter: grayscale(10%);
+    }
+
+    .post-card:hover img {
+      transform: scale(1.06);
+      filter: grayscale(0%);
+    }
+
+    .post-card-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, transparent 50%);
+      opacity: 0;
+      transition: opacity 0.3s;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 1.5rem;
+    }
+
+    .post-card:hover .post-card-overlay { opacity: 1; }
+
+    .post-card-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.1rem;
+      margin-bottom: 0.3rem;
+    }
+
+    .post-card-meta {
+      color: var(--muted);
+      font-size: 0.78rem;
+      letter-spacing: 0.06em;
+    }
+
+    .post-card-delete {
+      position: absolute;
+      top: 0.7rem; right: 0.7rem;
+      background: rgba(0,0,0,0.7);
+      border: none;
+      color: #ff6b6b;
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 0.85rem;
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0;
+      transition: opacity 0.2s;
+      z-index: 2;
+    }
+
+    .post-card:hover .post-card-delete { opacity: 1; }
+
+    .empty-state {
+      text-align: center;
+      padding: 6rem 2rem;
+      color: var(--muted);
+      grid-column: 1/-1;
+    }
+
+    .empty-state .empty-icon { font-size: 4rem; margin-bottom: 1rem; display: block; opacity: 0.3; }
+
+    /* ── MODAL ── */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.92);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      backdrop-filter: blur(8px);
+    }
+
+    .modal-backdrop.open { display: flex; animation: fadeIn 0.25s ease; }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      max-width: 900px;
+      width: 100%;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .modal-img-wrap {
+      flex: 1;
+      overflow: hidden;
+      max-height: 60vh;
+      background: #000;
+    }
+
+    .modal-img-wrap img {
+      width: 100%; height: 100%;
+      object-fit: contain;
+    }
+
+    .modal-info {
+      padding: 2rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .modal-title-input, .modal-desc-input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      width: 100%;
+      resize: none;
+    }
+
+    .modal-title-input {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.6rem;
+      margin-bottom: 0.8rem;
+    }
+
+    .modal-desc-input {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.9rem;
+      color: var(--muted);
+      min-height: 60px;
+      line-height: 1.7;
+    }
+
+    .modal-meta {
+      display: flex;
+      gap: 2rem;
+      margin-top: 1.2rem;
+      padding-top: 1.2rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+    }
+
+    .modal-meta span strong { color: var(--accent); }
+
+    .modal-close {
+      position: absolute;
+      top: 1rem; right: 1rem;
+      background: rgba(0,0,0,0.6);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s;
+      z-index: 2;
+    }
+
+    .modal-close:hover { background: #ff6b6b; border-color: #ff6b6b; }
+
+    .modal-save-btn {
+      margin-top: 1rem;
+      display: inline-block;
+    }
+
+    /* ── ABOUT ── */
+    .about-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      min-height: calc(100vh - 80px);
+    }
+
+    .about-left {
+      padding: 5rem 4rem;
+      border-right: 1px solid var(--border);
+    }
+
+    .about-left h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2.2rem, 4vw, 3.5rem);
+      line-height: 1.15;
+      margin-bottom: 2rem;
+    }
+
+    .about-left h2 em { font-style: italic; color: var(--accent); }
+
+    .about-left p {
+      color: var(--muted);
+      line-height: 1.8;
+      margin-bottom: 1.5rem;
+      font-size: 0.95rem;
+    }
+
+    .about-right {
+      padding: 5rem 4rem;
+      background: var(--surface);
+    }
+
+    .team-member {
+      display: flex;
+      align-items: center;
+      gap: 1.2rem;
+      padding: 1.5rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .team-member:last-child { border-bottom: none; }
+
+    .avatar {
+      width: 56px; height: 56px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Playfair Display', serif;
+      font-size: 1.3rem;
+      color: var(--bg);
+      flex-shrink: 0;
+    }
+
+    .team-info h4 {
+      font-weight: 500;
+      margin-bottom: 0.2rem;
+    }
+
+    .team-info p { color: var(--muted); font-size: 0.82rem; }
+
+    /* ── HELP ── */
+    .help-container {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 4rem 2rem;
+    }
+
+    .help-container h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2rem, 4vw, 3rem);
+      margin-bottom: 0.8rem;
+    }
+
+    .help-container h2 em { font-style: italic; color: var(--accent); }
+
+    .help-container > p {
+      color: var(--muted);
+      margin-bottom: 3rem;
+      line-height: 1.7;
+    }
+
+    .faq-item {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .faq-question {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1.4rem 0;
+      cursor: pointer;
+      font-weight: 500;
+      font-size: 0.95rem;
+      gap: 1rem;
+    }
+
+    .faq-question:hover { color: var(--accent); }
+
+    .faq-toggle {
+      color: var(--accent);
+      font-size: 1.2rem;
+      transition: transform 0.3s;
+      flex-shrink: 0;
+    }
+
+    .faq-item.open .faq-toggle { transform: rotate(45deg); }
+
+    .faq-answer {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.35s ease, padding 0.25s;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.8;
+    }
+
+    .faq-item.open .faq-answer {
+      max-height: 300px;
+      padding-bottom: 1.4rem;
+    }
+
+    /* RESPONSIVE */
+    @media (max-width: 768px) {
+      nav { padding: 1rem 1.5rem; }
+      .page-header, .upload-section { padding: 2rem 1.5rem; }
+      .about-grid { grid-template-columns: 1fr; }
+      .about-left, .about-right { padding: 3rem 1.5rem; }
+      .about-left { border-right: none; border-bottom: 1px solid var(--border); }
+      .posts-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="logo" onclick="showPage('home')">Pr<span>i</span>sm</div>
+  <ul class="nav-links">
+    <li><a onclick="showPage('home')" id="nav-home" class="active">Home</a></li>
+    <li><a onclick="showPage('posts')" id="nav-posts">Posts</a></li>
+    <li><a onclick="showPage('about')" id="nav-about">About</a></li>
+    <li><a onclick="showPage('help')" id="nav-help">Help</a></li>
+  </ul>
+</nav>
+
+<!-- HOME -->
+<div id="page-home" class="page active">
+  <div class="hero">
+    <div class="hero-glow"></div>
+    <h1>A space for<br><em>visual stories</em></h1>
+    <p>Upload your images, tell their stories, and build a gallery that reflects your perspective on the world.</p>
+    <button class="btn" onclick="showPage('posts')">Explore Posts</button>
+  </div>
+</div>
+
+<!-- POSTS -->
+<div id="page-posts" class="page">
+  <div class="page-header">
+    <h2>Your <em>Gallery</em></h2>
+    <span style="color:var(--muted);font-size:0.82rem;" id="post-count">0 images</span>
+  </div>
+
+  <div class="upload-section">
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="fileInput" accept="image/*" multiple />
+      <span class="upload-icon">🖼️</span>
+      <p><strong>Click to upload</strong> or drag & drop images here</p>
+      <p style="margin-top:0.4rem;font-size:0.78rem;">PNG, JPG, GIF, WEBP supported</p>
+    </div>
+  </div>
+
+  <div class="posts-grid" id="postsGrid">
+    <div class="empty-state">
+      <span class="empty-icon">📷</span>
+      <p>No images yet — upload your first one above!</p>
+    </div>
+  </div>
+</div>
+
+<!-- ABOUT -->
+<div id="page-about" class="page">
+  <div class="about-grid">
+    <div class="about-left">
+      <h2>We believe in the power of <em>visual storytelling</em></h2>
+      <p>Prism is a personal blog platform built for photographers, artists, and visual creators who want a clean and beautiful space to share their work.</p>
+      <p>Every image tells a story. Our platform gives you the tools to share the context, emotion, and intention behind each photograph — turning a gallery into a narrative.</p>
+      <p>Founded in 2024, we are a small team passionate about design, photography, and open-source tools.</p>
+      <button class="btn" onclick="showPage('posts')">Start Uploading</button>
+    </div>
+    <div class="about-right">
+      <h3 style="font-family:'Playfair Display',serif;margin-bottom:1.5rem;font-size:1.3rem;">The Team</h3>
+      <div class="team-member">
+        <div class="avatar">A</div>
+        <div class="team-info">
+          <h4>Ayla Reeves</h4>
+          <p>Founder & Creative Director</p>
+        </div>
+      </div>
+      <div class="team-member">
+        <div class="avatar">M</div>
+        <div class="team-info">
+          <h4>Marcus Tan</h4>
+          <p>Lead Developer</p>
+        </div>
+      </div>
+      <div class="team-member">
+        <div class="avatar">Z</div>
+        <div class="team-info">
+          <h4>Zara Osei</h4>
+          <p>UI/UX Designer</p>
+        </div>
+      </div>
+      <div class="team-member">
+        <div class="avatar">K</div>
+        <div class="team-info">
+          <h4>Kai Nakamura</h4>
+          <p>Community Manager</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HELP -->
+<div id="page-help" class="page">
+  <div class="help-container">
+    <h2>How can we <em>help?</em></h2>
+    <p>Everything you need to know about using Prism. If your question isn't here, reach out anytime.</p>
+
+    <div class="faq-item">
+      <div class="faq-question" onclick="toggleFaq(this)">
+        How do I upload images?
+        <span class="faq-toggle">+</span>
+      </div>
+      <div class="faq-answer">Go to the <strong>Posts</strong> page and click the upload zone or drag and drop your images directly onto it. You can upload multiple images at once. Supported formats include PNG, JPG, GIF, and WEBP.</div>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-question" onclick="toggleFaq(this)">
+        Can I add a title and description to my images?
+        <span class="faq-toggle">+</span>
+      </div>
+      <div class="faq-answer">Yes! Click on any image in your gallery to open the detail view. You can edit the title and description directly in the modal. Click <strong>Save Details</strong> to save your changes.</div>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-question" onclick="toggleFaq(this)">
+        How do I delete an image?
+        <span class="faq-toggle">+</span>
+      </div>
+      <div class="faq-answer">Hover over any image card in the gallery and a red delete button (✕) will appear in the top-right corner. Click it to remove the image from your gallery.</div>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-question" onclick="toggleFaq(this)">
+        Are my images saved permanently?
+        <span class="faq-toggle">+</span>
+      </div>
+      <div class="faq-answer">Images and their details are saved in your browser's local storage. This means they persist across page refreshes on the same device and browser. Note that clearing browser data will remove them.</div>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-question" onclick="toggleFaq(this)">
+        How do I host this blog on GitHub Pages?
+        <span class="faq-toggle">+</span>
+      </div>
+      <div class="faq-answer">Create a GitHub repository, upload the <code style="color:var(--accent)">index.html</code> file, then go to Settings → Pages → set the source branch to <code style="color:var(--accent)">main</code> and folder to <code style="color:var(--accent)">/root</code>. Your blog will be live at <code style="color:var(--accent)">https://yourusername.github.io/reponame</code> within a few minutes.</div>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-question" onclick="toggleFaq(this)">
+        Is this blog mobile friendly?
+        <span class="faq-toggle">+</span>
+      </div>
+      <div class="faq-answer">Absolutely. Prism is fully responsive and works beautifully on phones, tablets, and desktops.</div>
+    </div>
+
+    <div style="margin-top:3rem;padding:2rem;background:var(--surface);border:1px solid var(--border);">
+      <h4 style="font-family:'Playfair Display',serif;margin-bottom:0.6rem;">Still need help?</h4>
+      <p style="color:var(--muted);font-size:0.88rem;line-height:1.7;">Open an issue on GitHub or send us a message. We typically respond within 24 hours.</p>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-backdrop" id="modalBackdrop" onclick="closeModalOnBackdrop(event)">
+  <div class="modal" id="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-img-wrap">
+      <img id="modalImg" src="" alt="" />
+    </div>
+    <div class="modal-info">
+      <input class="modal-title-input" id="modalTitle" placeholder="Add a title..." />
+      <textarea class="modal-desc-input" id="modalDesc" placeholder="Write something about this image..." rows="3"></textarea>
+      <div class="modal-meta">
+        <span><strong id="modalDate">—</strong> &nbsp;Date</span>
+        <span><strong id="modalSize">—</strong> &nbsp;Size</span>
+        <span><strong id="modalDims">—</strong> &nbsp;Dimensions</span>
+      </div>
+      <button class="btn modal-save-btn" onclick="saveDetails()">Save Details</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let posts = JSON.parse(localStorage.getItem('prism_posts') || '[]');
+  let currentPostId = null;
+
+  function savePosts() {
+    localStorage.setItem('prism_posts', JSON.stringify(posts));
+  }
+
+  function showPage(id) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
+    document.getElementById('page-' + id).classList.add('active');
+    document.getElementById('nav-' + id).classList.add('active');
+    if (id === 'posts') renderGrid();
+  }
+
+  // UPLOAD
+  const fileInput = document.getElementById('fileInput');
+  const uploadZone = document.getElementById('uploadZone');
+
+  fileInput.addEventListener('change', e => handleFiles(e.target.files));
+
+  uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag-over');
+    handleFiles(e.dataTransfer.files);
+  });
+
+  function handleFiles(files) {
+    [...files].forEach(file => {
+      if (!file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          posts.unshift({
+            id: Date.now() + Math.random(),
+            src: ev.target.result,
+            title: file.name.replace(/\.[^.]+$/, ''),
+            desc: '',
+            date: new Date().toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric' }),
+            size: formatBytes(file.size),
+            dims: img.naturalWidth + ' × ' + img.naturalHeight + ' px'
+          });
+          savePosts();
+          renderGrid();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+    fileInput.value = '';
+  }
+
+  function formatBytes(b) {
+    if (b < 1024) return b + ' B';
+    if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+    return (b/1048576).toFixed(1) + ' MB';
+  }
+
+  function renderGrid() {
+    const grid = document.getElementById('postsGrid');
+    const count = document.getElementById('post-count');
+    count.textContent = posts.length + ' image' + (posts.length !== 1 ? 's' : '');
+
+    if (!posts.length) {
+      grid.innerHTML = `<div class="empty-state"><span class="empty-icon">📷</span><p>No images yet — upload your first one above!</p></div>`;
+      return;
+    }
+
+    grid.innerHTML = posts.map(p => `
+      <div class="post-card" data-id="${p.id}">
+        <img src="${p.src}" alt="${p.title}" loading="lazy" onclick="openModal('${p.id}')" />
+        <div class="post-card-overlay" onclick="openModal('${p.id}')">
+          <div class="post-card-title">${p.title || 'Untitled'}</div>
+          <div class="post-card-meta">${p.date}</div>
+        </div>
+        <button class="post-card-delete" onclick="deletePost('${p.id}', event)">✕</button>
+      </div>
+    `).join('');
+  }
+
+  function deletePost(id, e) {
+    e.stopPropagation();
+    if (!confirm('Remove this image?')) return;
+    posts = posts.filter(p => String(p.id) !== String(id));
+    savePosts();
+    renderGrid();
+  }
+
+  // MODAL
+  function openModal(id) {
+    const post = posts.find(p => String(p.id) === String(id));
+    if (!post) return;
+    currentPostId = id;
+    document.getElementById('modalImg').src = post.src;
+    document.getElementById('modalTitle').value = post.title || '';
+    document.getElementById('modalDesc').value = post.desc || '';
+    document.getElementById('modalDate').textContent = post.date;
+    document.getElementById('modalSize').textContent = post.size || '—';
+    document.getElementById('modalDims').textContent = post.dims || '—';
+    document.getElementById('modalBackdrop').classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeModal() {
+    document.getElementById('modalBackdrop').classList.remove('open');
+    document.body.style.overflow = '';
+    currentPostId = null;
+  }
+
+  function closeModalOnBackdrop(e) {
+    if (e.target === document.getElementById('modalBackdrop')) closeModal();
+  }
+
+  function saveDetails() {
+    if (!currentPostId) return;
+    const post = posts.find(p => String(p.id) === String(currentPostId));
+    if (!post) return;
+    post.title = document.getElementById('modalTitle').value;
+    post.desc = document.getElementById('modalDesc').value;
+    savePosts();
+    renderGrid();
+    // feedback
+    const btn = document.querySelector('.modal-save-btn');
+    btn.textContent = 'Saved ✓';
+    btn.style.background = 'var(--accent)';
+    btn.style.color = 'var(--bg)';
+    setTimeout(() => { btn.textContent = 'Save Details'; btn.style.background = ''; btn.style.color = ''; }, 1800);
+  }
+
+  // FAQ
+  function toggleFaq(el) {
+    const item = el.parentElement;
+    item.classList.toggle('open');
+  }
+
+  // ESC key
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+</script>
+</body>
+</html>
